@@ -346,7 +346,6 @@
     function scrollToBottom() { dom.chatContainer.scrollTop = dom.chatContainer.scrollHeight; }
     function autoResizeInput() { dom.userInput.style.height = 'auto'; dom.userInput.style.height = Math.min(dom.userInput.scrollHeight, 160) + 'px'; }
 
-    // FIXED: Proper HTML escaping for code blocks
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, '&')
@@ -574,7 +573,6 @@
       closeSettings(); showToast('Settings saved!');
     };
 
-    // SUPERFAST STREAMING SEND HANDLER (thinkingBudget: 0 + plain text streaming)
     async function handleSend(e) {
       e.preventDefault();
       if (state.isGenerating) return;
@@ -607,21 +605,25 @@
       const engine = (ENGINE_MAP[state.settings.model] || ENGINE_MAP['dm-flash']).endpoint;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${engine}:streamGenerateContent?alt=sse&key=${state.settings.apiKey}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${engine}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.settings.apiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             system_instruction: { parts: [{ text: sysPrompt }] },
             contents,
             generationConfig: {
-              thinkingConfig: { thinkingBudget: 0 },
               temperature: 0.7
             }
           })
         });
 
         if (!res.ok) {
-          aiContent.textContent = 'Error: Unable to process request. Please check your API key in Settings.';
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) errMsg = errJson.error.message;
+          } catch {}
+          aiContent.textContent = `Error: ${errMsg}`;
           return;
         }
 
@@ -659,7 +661,7 @@
         aiContent.innerHTML = renderMarkdown(fullText);
         bindCodeCopyButtons(aiContent);
         speakText(fullText);
-      } catch {
+      } catch (err) {
         aiContent.textContent = 'Network error — check your internet connection or API key.';
       } finally {
         state.isGenerating = false; dom.sendBtn.disabled = false; scrollToBottom();
