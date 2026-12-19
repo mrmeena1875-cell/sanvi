@@ -252,8 +252,8 @@
     const STORAGE_KEY_SETTINGS = 'dm_studio_settings_v2';
 
     const ENGINE_MAP = {
-      'dm-flash': { label: 'Dipesh Meena AI • Flash', endpoint: 'gemini-3.8-flash' },
-      'dm-pro':   { label: 'Dipesh Meena AI • Pro',   endpoint: 'gemini-3.8-flash' }
+      'dm-flash': { label: 'Dipesh Meena AI • Flash', endpoint: 'gemini-2.5-flash' },
+      'dm-pro':   { label: 'Dipesh Meena AI • Pro',   endpoint: 'gemini-2.5-flash' }
     };
 
     const MODE_PROMPTS = {
@@ -574,7 +574,7 @@
       closeSettings(); showToast('Settings saved!');
     };
 
-    // SUPERFAST STREAMING SEND HANDLER
+    // SUPERFAST STREAMING SEND HANDLER (thinkingBudget: 0 + plain text streaming)
     async function handleSend(e) {
       e.preventDefault();
       if (state.isGenerating) return;
@@ -610,7 +610,14 @@
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${engine}:streamGenerateContent?alt=sse&key=${state.settings.apiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ system_instruction: { parts: [{ text: sysPrompt }] }, contents })
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: sysPrompt }] },
+            contents,
+            generationConfig: {
+              thinkingConfig: { thinkingBudget: 0 },
+              temperature: 0.7
+            }
+          })
         });
 
         if (!res.ok) {
@@ -639,7 +646,7 @@
               const chunk = parsed?.candidates?.[0]?.content?.parts?.[0]?.text || '';
               if (chunk) {
                 fullText += chunk.replace(/gemini/gi, 'Dipesh Meena AI');
-                aiContent.innerHTML = renderMarkdown(fullText);
+                aiContent.textContent = fullText;
                 scrollToBottom();
               }
             } catch {}
